@@ -26,6 +26,33 @@ nav.solid{background:#141414}
 .busca.aberta input{width:200px}
 .busca button{background:none;color:#fff;font-size:16px}
 .avatar{width:34px;height:34px;border-radius:4px;background:linear-gradient(135deg,#e50914,#7a0a10);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:17px}
+.btn-entrar{background:var(--red);color:#fff;font-weight:700;padding:8px 20px;border-radius:4px;font-size:15px}
+.btn-entrar:hover{background:#f6121d}
+.perfil{position:relative;display:flex;align-items:center;cursor:pointer}
+.perfil img{width:34px;height:34px;border-radius:4px;object-fit:cover}
+.perfil-menu{position:absolute;right:0;top:44px;background:rgba(0,0,0,.92);border:1px solid #333;padding:14px 18px;min-width:210px;display:none;z-index:120}
+.perfil:hover .perfil-menu{display:block}
+.perfil-nome{font-weight:700;font-size:14px;margin-bottom:4px}
+.perfil-menu button{background:none;color:#e5e5e5;font-size:14px;padding:6px 0;text-align:left}
+.perfil-menu button:hover{text-decoration:underline}
+/* ===== LOGIN ===== */
+.login-fundo{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:400;display:none;align-items:center;justify-content:center;padding:16px}
+.login-fundo.aberto{display:flex}
+.login-caixa{background:rgba(10,10,10,.96);border:1px solid #2a2a2a;border-radius:8px;padding:42px 44px;width:100%;max-width:430px;position:relative;animation:sobe .35s cubic-bezier(.2,.8,.3,1)}
+.login-caixa h2{font-size:30px;margin-bottom:8px}
+.login-caixa p.sub{color:var(--mut);font-size:14px;margin-bottom:24px;line-height:1.5}
+.login-caixa input{width:100%;background:#333;border:1px solid #555;border-radius:4px;color:#fff;padding:14px 16px;font-size:16px;margin-bottom:14px;outline:none}
+.login-caixa input:focus{border-color:#fff;background:#454545}
+.btn-login{width:100%;background:var(--red);color:#fff;font-weight:700;font-size:17px;padding:14px;border-radius:4px;margin-top:4px}
+.btn-login:hover{background:#f6121d}
+.btn-google{width:100%;background:#fff;color:#1f1f1f;font-weight:700;font-size:16px;padding:13px;border-radius:4px;margin-top:12px;display:flex;align-items:center;justify-content:center;gap:10px}
+.btn-google:hover{background:#e8e8e8}
+.login-erro{color:#ff7b72;font-size:14px;margin:10px 0;display:none;line-height:1.45}
+.login-troca{color:#8c8c8c;font-size:15px;margin-top:22px}
+.login-troca a{color:#fff;cursor:pointer}
+.login-troca a:hover{text-decoration:underline}
+.login-fechar{position:absolute;top:12px;right:14px;background:none;color:#fff;font-size:20px}
+.votos-placar{font-size:11.5px;color:var(--mut)}
 /* ===== HERO ===== */
 .hero{position:relative;height:92vh;min-height:520px}
 .hero-bg{position:absolute;inset:0;background-size:cover;background-position:center 28%;transition:opacity 1.4s ease}
@@ -166,7 +193,15 @@ footer a{color:#b3b3b3;text-decoration:underline}
       <button id="busca-btn" aria-label="Buscar">🔍</button>
       <input id="busca-input" type="text" placeholder="Carro, banco, mercado...">
     </div>
-    <div class="avatar" title="Consumidor protegido">C</div>
+    <button class="btn-entrar" id="btn-entrar">Entrar</button>
+    <div class="perfil" id="perfil" style="display:none">
+      <img id="perfil-foto" alt="" style="display:none">
+      <div class="avatar" id="perfil-inicial">C</div>
+      <div class="perfil-menu">
+        <div class="perfil-nome" id="perfil-nome"></div>
+        <button id="btn-sair">Sair da conta</button>
+      </div>
+    </div>
   </div>
 </nav>
 
@@ -211,6 +246,21 @@ footer a{color:#b3b3b3;text-decoration:underline}
   </div>
   <div class="cinema-video" id="cinema-video"></div>
   <div class="cinema-rodape" id="cinema-rodape"></div>
+</div>
+
+<div class="login-fundo" id="login-fundo">
+  <div class="login-caixa">
+    <button class="login-fechar" id="login-fechar">✕</button>
+    <h2 id="login-titulo">Entrar</h2>
+    <p class="sub">Com conta, sua lista e seus episódios assistidos ficam salvos e sincronizados em qualquer aparelho. Sem conta, você assiste do mesmo jeito.</p>
+    <input type="text" id="login-nome" placeholder="Seu nome" style="display:none" autocomplete="name">
+    <input type="email" id="login-email" placeholder="E-mail" autocomplete="email">
+    <input type="password" id="login-senha" placeholder="Senha (mínimo 6 caracteres)" autocomplete="current-password">
+    <div class="login-erro" id="login-erro"></div>
+    <button class="btn-login" id="login-enviar">Entrar</button>
+    <button class="btn-google" id="login-google"><span style="font-weight:900;color:#4285f4">G</span> Continuar com Google</button>
+    <div class="login-troca" id="login-troca">Novo por aqui? <a id="login-alternar">Cadastre-se agora</a></div>
+  </div>
 </div>
 
 <footer>
@@ -267,7 +317,7 @@ function cardHTML(v, rank){
       <span class="preview-selo">PRÉVIA</span><div class="preview"></div></div>
     <div class="card-info">
       <h3>${esc(v.t)}</h3>
-      <div class="card-meta"><span class="match">${match(v.v)}</span><span>${fmtDur(v.d)}</span><span>${fmtViews(v.v)}</span></div>
+      <div class="card-meta"><span class="match">${match(v.v)}</span><span>${fmtDur(v.d)}</span><span>${fmtViews(v.v)}</span><span class="votos-placar" data-placar="${v.id}"></span></div>
       <div class="card-acoes">
         <button class="icone play" data-acao="play" title="Assistir">▶</button>
         <button class="icone ${naLista?'na-lista':''}" data-acao="lista" title="Minha lista">${naLista?'✓':'+'}</button>
@@ -537,6 +587,154 @@ document.getElementById('total-eps').textContent = CATALOGO.length.toLocaleStrin
 montarFileiras();
 mostrarHero(0);
 reiniciarHero();
+
+/* ===== FIREBASE: votação pública + cadastro ===== */
+window.CELSOFLIX = { votarRemoto:null, sincronizar:null, placar:{} };
+function atualizarPlacar(id){
+  const p = window.CELSOFLIX.placar[id];
+  document.querySelectorAll(`[data-placar="${id}"]`).forEach(el=>{
+    el.textContent = p ? `👍 ${p.likes} · 👎 ${p.dislikes}` : '';
+  });
+}
+const votarLocal = votar;
+votar = function(id, tipo){
+  const antes = votos[id];
+  votarLocal(id, tipo);
+  const depois = votos[id];
+  if(window.CELSOFLIX.votarRemoto) window.CELSOFLIX.votarRemoto(id, antes, depois);
+  if(window.CELSOFLIX.sincronizar) window.CELSOFLIX.sincronizar();
+};
+const salvarOriginal = salvar;
+salvar = function(){ salvarOriginal();
+  if(window.CELSOFLIX.sincronizar) window.CELSOFLIX.sincronizar(); };
+</script>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+  signInWithPopup, GoogleAuthProvider, signOut, updateProfile }
+  from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
+import { getFirestore, doc, getDoc, setDoc, updateDoc, increment, collection, getDocs }
+  from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+
+const app = initializeApp({
+  apiKey: "AIzaSyClxyinugsQ5dpXKGanLfUXIXiegh1Ecec",
+  authDomain: "celsoflix-f0502.firebaseapp.com",
+  projectId: "celsoflix-f0502",
+  storageBucket: "celsoflix-f0502.firebasestorage.app",
+  messagingSenderId: "1060709326071",
+  appId: "1:1060709326071:web:8d64cbe7b9109aba04c7f2"
+});
+const auth = getAuth(app);
+const db = getFirestore(app);
+let usuario = null;
+
+/* placar público */
+(async ()=>{
+  try{
+    const snap = await getDocs(collection(db,'votos'));
+    snap.forEach(d=>{ window.CELSOFLIX.placar[d.id]=d.data(); atualizarPlacar(d.id); });
+  }catch(e){ console.warn('placar indisponível', e); }
+})();
+
+window.CELSOFLIX.votarRemoto = async (id, antes, depois)=>{
+  const ref = doc(db,'votos',id);
+  const delta = {likes:0, dislikes:0};
+  if(antes==='like') delta.likes--; if(antes==='dislike') delta.dislikes--;
+  if(depois==='like') delta.likes++; if(depois==='dislike') delta.dislikes++;
+  const p = window.CELSOFLIX.placar[id] || {likes:0,dislikes:0};
+  p.likes=Math.max(0,p.likes+delta.likes); p.dislikes=Math.max(0,p.dislikes+delta.dislikes);
+  window.CELSOFLIX.placar[id]=p; atualizarPlacar(id);
+  try{
+    await updateDoc(ref,{likes:increment(delta.likes),dislikes:increment(delta.dislikes)});
+  }catch(e){
+    try{ await setDoc(ref,{likes:Math.max(0,delta.likes),dislikes:Math.max(0,delta.dislikes)}); }
+    catch(e2){ console.warn('voto não registrado', e2); }
+  }
+};
+
+let syncTimer=null;
+window.CELSOFLIX.sincronizar = ()=>{
+  if(!usuario) return;
+  clearTimeout(syncTimer);
+  syncTimer=setTimeout(async ()=>{
+    try{ await setDoc(doc(db,'usuarios',usuario.uid),
+      {lista:minhaLista, assistidos, votos, atualizadoEm:Date.now()}); }
+    catch(e){ console.warn('sync falhou', e); }
+  }, 800);
+};
+
+/* interface de login */
+const fundo=document.getElementById('login-fundo');
+let modoCadastro=false;
+function abrirLogin(){ fundo.classList.add('aberto'); }
+function fecharLogin(){ fundo.classList.remove('aberto'); mostrarErro(''); }
+function mostrarErro(msg){ const e=document.getElementById('login-erro');
+  e.textContent=msg; e.style.display=msg?'block':'none'; }
+document.getElementById('btn-entrar').onclick=abrirLogin;
+document.getElementById('login-fechar').onclick=fecharLogin;
+fundo.addEventListener('click',e=>{ if(e.target===fundo) fecharLogin(); });
+function alternarModo(){
+  modoCadastro=!modoCadastro;
+  document.getElementById('login-titulo').textContent=modoCadastro?'Criar conta':'Entrar';
+  document.getElementById('login-enviar').textContent=modoCadastro?'Cadastrar':'Entrar';
+  document.getElementById('login-nome').style.display=modoCadastro?'block':'none';
+  document.getElementById('login-troca').innerHTML=modoCadastro
+    ? 'Já tem conta? <a id="login-alternar">Entrar</a>'
+    : 'Novo por aqui? <a id="login-alternar">Cadastre-se agora</a>';
+  document.getElementById('login-alternar').onclick=alternarModo;
+  mostrarErro('');
+}
+document.getElementById('login-alternar').onclick=alternarModo;
+const ERROS={'auth/invalid-credential':'E-mail ou senha incorretos.',
+ 'auth/user-not-found':'Conta não encontrada. Cadastre-se primeiro.',
+ 'auth/wrong-password':'Senha incorreta.',
+ 'auth/email-already-in-use':'Este e-mail já tem conta. Tente entrar.',
+ 'auth/weak-password':'Senha muito fraca: use pelo menos 6 caracteres.',
+ 'auth/invalid-email':'E-mail inválido.',
+ 'auth/popup-closed-by-user':'Janela do Google fechada antes de concluir.'};
+document.getElementById('login-enviar').onclick=async ()=>{
+  const email=document.getElementById('login-email').value.trim();
+  const senha=document.getElementById('login-senha').value;
+  const nome=document.getElementById('login-nome').value.trim();
+  try{
+    if(modoCadastro){
+      const cred=await createUserWithEmailAndPassword(auth,email,senha);
+      if(nome) await updateProfile(cred.user,{displayName:nome});
+    } else await signInWithEmailAndPassword(auth,email,senha);
+    fecharLogin();
+  }catch(e){ mostrarErro(ERROS[e.code]||'Algo deu errado. Tente de novo.'); }
+};
+document.getElementById('login-google').onclick=async ()=>{
+  try{ await signInWithPopup(auth,new GoogleAuthProvider()); fecharLogin(); }
+  catch(e){ mostrarErro(ERROS[e.code]||'Não foi possível entrar com o Google.'); }
+};
+document.getElementById('btn-sair').onclick=()=>signOut(auth);
+
+onAuthStateChanged(auth, async (user)=>{
+  usuario=user;
+  const btn=document.getElementById('btn-entrar'), perfil=document.getElementById('perfil');
+  if(user){
+    btn.style.display='none'; perfil.style.display='flex';
+    const nome=user.displayName||user.email.split('@')[0];
+    document.getElementById('perfil-nome').textContent=nome;
+    const foto=document.getElementById('perfil-foto'), ini=document.getElementById('perfil-inicial');
+    if(user.photoURL){ foto.src=user.photoURL; foto.style.display='block'; ini.style.display='none'; }
+    else{ foto.style.display='none'; ini.style.display='flex'; ini.textContent=nome[0].toUpperCase(); }
+    try{
+      const snap=await getDoc(doc(db,'usuarios',user.uid));
+      if(snap.exists()){
+        const d=snap.data();
+        minhaLista=[...new Set([...(d.lista||[]),...minhaLista])];
+        assistidos=[...new Set([...(d.assistidos||[]),...assistidos])].slice(0,40);
+        votos={...(d.votos||{}),...votos};
+        salvarOriginal(); montarFileiras();
+      }
+      window.CELSOFLIX.sincronizar();
+    }catch(e){ console.warn('perfil não carregado', e); }
+  } else {
+    btn.style.display=''; perfil.style.display='none';
+  }
+});
 </script>
 </body>
 </html>
