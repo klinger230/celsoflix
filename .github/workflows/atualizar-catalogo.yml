@@ -1,0 +1,31 @@
+name: Atualizar catálogo da CELSOFLIX
+
+on:
+  schedule:
+    - cron: "0 12 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o repositório
+        uses: actions/checkout@v4
+      - name: Instalar yt-dlp
+        run: pip install -q yt-dlp
+      - name: Buscar episódios novos da Patrulha
+        run: python3 atualizar_catalogo.py
+      - name: Publicar se houver novidade
+        run: |
+          if git diff --quiet index.html; then
+            echo "Sem novidades hoje."
+          else
+            git config user.name "CELSOFLIX Bot"
+            git config user.email "actions@github.com"
+            git add index.html
+            git commit -m "Catálogo atualizado automaticamente"
+            git push
+          fi
