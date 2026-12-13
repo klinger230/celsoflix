@@ -30,8 +30,10 @@ nav.solid{background:#141414}
 .btn-entrar:hover{background:#f6121d}
 .perfil{position:relative;display:flex;align-items:center;cursor:pointer}
 .perfil img{width:34px;height:34px;border-radius:4px;object-fit:cover}
-.perfil-menu{position:absolute;right:0;top:44px;background:rgba(0,0,0,.92);border:1px solid #333;padding:14px 18px;min-width:210px;display:none;z-index:120}
-.perfil:hover .perfil-menu{display:block}
+.perfil-menu{position:absolute;right:0;top:100%;background:rgba(0,0,0,.92);border:1px solid #333;padding:14px 18px;min-width:210px;display:none;z-index:120;margin-top:0}
+.perfil-menu::before{content:'';position:absolute;left:0;right:0;top:-16px;height:16px}
+.perfil:hover .perfil-menu,.perfil-menu:hover,.perfil.aberto .perfil-menu{display:block}
+.perfil{padding:8px 0}
 .perfil-nome{font-weight:700;font-size:14px;margin-bottom:4px}
 .perfil-menu button{background:none;color:#e5e5e5;font-size:14px;padding:6px 0;text-align:left}
 .perfil-menu button:hover{text-decoration:underline}
@@ -845,7 +847,15 @@ document.getElementById('perfis-gerenciar').onclick=e=>{
   e.target.textContent=gerenciando?'CONCLUÍDO':'GERENCIAR PERFIS';
   mostrarPerfis();
 };
+document.getElementById('perfil').addEventListener('click',e=>{
+  if(e.target.closest('.perfil-menu')) return;
+  document.getElementById('perfil').classList.toggle('aberto');
+});
+document.addEventListener('click',e=>{
+  if(!e.target.closest('#perfil')) document.getElementById('perfil').classList.remove('aberto');
+});
 document.getElementById('btn-trocar-perfil').onclick=()=>{ gerenciando=false;
+  document.getElementById('perfil').classList.remove('aberto');
   document.getElementById('perfis-gerenciar').textContent='GERENCIAR PERFIS'; mostrarPerfis(); };
 
 onAuthStateChanged(auth, async (user)=>{
