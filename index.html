@@ -28,7 +28,15 @@ nav.solid{background:#141414}
 .avatar{width:34px;height:34px;border-radius:4px;background:linear-gradient(135deg,#e50914,#7a0a10);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:17px}
 /* ===== HERO ===== */
 .hero{position:relative;height:92vh;min-height:520px}
-.hero-bg{position:absolute;inset:0;background-size:cover;background-position:center 28%;transition:opacity .8s}
+.hero-bg{position:absolute;inset:0;background-size:cover;background-position:center 28%;transition:opacity 1.4s ease}
+.hero-conteudo{transition:opacity .7s ease,transform .7s ease}
+.hero-conteudo.trocando{opacity:0;transform:translateY(14px)}
+.icone.votou-like{background:#46d369;border-color:#46d369;color:#000}
+.icone.votou-dislike{background:#e50914;border-color:#e50914;color:#fff}
+.btn-voto{background:rgba(20,20,20,.7);color:#fff;border:2px solid #8a8a8a;font-weight:700;padding:9px 20px;border-radius:4px;font-size:15px;transition:border-color .25s,background .25s}
+.btn-voto:hover{border-color:#fff}
+.btn-voto.votou-like{background:#46d369;border-color:#46d369;color:#000}
+.btn-voto.votou-dislike{background:#e50914;border-color:#e50914;color:#fff}
 .hero-bg::after{content:'';position:absolute;inset:0;background:linear-gradient(77deg,rgba(0,0,0,.85) 25%,transparent 60%),linear-gradient(0deg,var(--bg) 2%,transparent 40%)}
 .hero-conteudo{position:absolute;left:4%;bottom:22%;max-width:640px;z-index:2}
 .hero-selo{font-size:14px;font-weight:700;letter-spacing:3px;color:#e5e5e5;display:flex;align-items:center;gap:8px}
@@ -172,6 +180,8 @@ footer a{color:#b3b3b3;text-decoration:underline}
     <div class="hero-botoes">
       <button class="btn-play" id="hero-play">▶ Assistir</button>
       <button class="btn-info" id="hero-info">ⓘ Mais informações</button>
+      <button class="btn-voto" id="hero-like" title="Gostei">👍</button>
+      <button class="btn-voto" id="hero-dislike" title="Não gostei">👎</button>
     </div>
   </div>
   <div class="hero-dots" id="hero-dots"></div>
@@ -225,8 +235,14 @@ const esc = s => s.replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"'
 
 let minhaLista = JSON.parse(localStorage.getItem('celsoflix-lista')||'[]');
 let assistidos = JSON.parse(localStorage.getItem('celsoflix-assistidos')||'[]');
+let votos = JSON.parse(localStorage.getItem('celsoflix-votos')||'{}');
 const salvar = () => { localStorage.setItem('celsoflix-lista',JSON.stringify(minhaLista));
-  localStorage.setItem('celsoflix-assistidos',JSON.stringify(assistidos)); };
+  localStorage.setItem('celsoflix-assistidos',JSON.stringify(assistidos));
+  localStorage.setItem('celsoflix-votos',JSON.stringify(votos)); };
+function votar(id, tipo){
+  if(votos[id]===tipo) delete votos[id]; else votos[id]=tipo;
+  salvar();
+}
 
 const porId = Object.fromEntries(CATALOGO.map(v=>[v.id,v]));
 const emAlta = [...CATALOGO].sort((a,b)=>b.v-a.v);
@@ -255,7 +271,9 @@ function cardHTML(v, rank){
       <div class="card-acoes">
         <button class="icone play" data-acao="play" title="Assistir">▶</button>
         <button class="icone ${naLista?'na-lista':''}" data-acao="lista" title="Minha lista">${naLista?'✓':'+'}</button>
-        <button class="icone" data-acao="info" title="Detalhes">⌄</button>
+        <button class="icone ${votos[v.id]==='like'?'votou-like':''}" data-acao="like" title="Gostei">👍</button>
+        <button class="icone ${votos[v.id]==='dislike'?'votou-dislike':''}" data-acao="dislike" title="Não gostei">👎</button>
+        <button class="icone" data-acao="info" title="Detalhes" style="margin-left:auto">⌄</button>
       </div>
     </div>
   </article>`;
@@ -290,6 +308,8 @@ function montarFileiras(){
   }
   const lista = minhaLista.map(id=>porId[id]).filter(Boolean);
   if(lista.length) html += fileiraHTML('📌 Minha lista', lista, 'lista');
+  const curtidos = Object.keys(votos).filter(id=>votos[id]==='like').map(id=>porId[id]).filter(Boolean);
+  if(curtidos.length) html += fileiraHTML('👍 Episódios que você curtiu', curtidos, 'curtidos');
   html += fileiraHTML('🎲 Para maratonar sem pensar', [...CATALOGO].sort(()=>Math.random()-.5).slice(0,20));
   document.getElementById('fileiras').innerHTML = html;
   document.querySelectorAll('.trilho-wrap').forEach(w=>{
@@ -302,13 +322,24 @@ function montarFileiras(){
 /* ===== HERO rotativo ===== */
 const destaques = emAlta.slice(0,5);
 let heroIdx = 0, heroTimer;
-function mostrarHero(i){
+function mostrarHero(i, suave){
   heroIdx = i;
   const v = destaques[i];
+  const conteudo = document.querySelector('.hero-conteudo');
   const bg = document.getElementById('hero-bg');
-  const img = new Image();
-  img.onload = ()=>{ bg.style.backgroundImage = `url(${img.naturalWidth>400?thumbMax(v.id):thumb(v.id)})`; };
-  img.src = thumbMax(v.id);
+  const aplicar = ()=>{
+    const img = new Image();
+    img.onload = ()=>{ bg.style.opacity=0;
+      setTimeout(()=>{ bg.style.backgroundImage = `url(${img.naturalWidth>400?thumbMax(v.id):thumb(v.id)})`;
+        bg.style.opacity=1; }, 60); };
+    img.src = thumbMax(v.id);
+    preencherHero(v);
+    conteudo.classList.remove('trocando');
+  };
+  if(suave){ conteudo.classList.add('trocando'); setTimeout(aplicar, 650); }
+  else aplicar();
+}
+function preencherHero(v){
   document.getElementById('hero-titulo').textContent = v.t;
   document.getElementById('hero-meta').innerHTML =
     `<span class="match">${match(v.v)}</span><span>${fmtDur(v.d)}</span><span>${fmtViews(v.v)}</span><span style="border:1px solid #777;padding:1px 7px;font-size:12px">Livre</span><span>Patrulha do Consumidor</span>`;
@@ -316,12 +347,17 @@ function mostrarHero(i){
     'Celso Russomanno vai atrás dos direitos do consumidor neste episódio da Patrulha, direto do Cidade Alerta. Prepare a pipoca: aqui, quem desrespeita o consumidor presta contas.';
   document.getElementById('hero-play').onclick = ()=>abrirCinema(v);
   document.getElementById('hero-info').onclick = ()=>abrirModal(v, false);
-  document.querySelectorAll('#hero-dots i').forEach((d,j)=>d.classList.toggle('on', j===i));
+  const bl=document.getElementById('hero-like'), bd=document.getElementById('hero-dislike');
+  bl.className='btn-voto'+(votos[v.id]==='like'?' votou-like':'');
+  bd.className='btn-voto'+(votos[v.id]==='dislike'?' votou-dislike':'');
+  bl.onclick=()=>{ votar(v.id,'like'); preencherHero(v); };
+  bd.onclick=()=>{ votar(v.id,'dislike'); preencherHero(v); };
+  document.querySelectorAll('#hero-dots i').forEach((d,j)=>d.classList.toggle('on', j===heroIdx));
 }
 document.getElementById('hero-dots').innerHTML = destaques.map((_,i)=>`<i data-i="${i}"></i>`).join('');
 document.querySelectorAll('#hero-dots i').forEach(d=>d.onclick=()=>{mostrarHero(+d.dataset.i); reiniciarHero();});
 function reiniciarHero(){ clearInterval(heroTimer);
-  heroTimer=setInterval(()=>mostrarHero((heroIdx+1)%destaques.length), 8000); }
+  heroTimer=setInterval(()=>mostrarHero((heroIdx+1)%destaques.length, true), 10000); }
 
 /* ===== MODAL / PLAYER ===== */
 function abrirModal(v, autoplay){
@@ -342,6 +378,8 @@ function abrirModal(v, autoplay){
     <div class="modal-acoes">
       <button class="btn-play" id="modal-cinema">▶ Assistir no modo cinema</button>
       <button class="btn-lista ${naLista?'na-lista':''}" id="modal-lista">${naLista?'✓ Na minha lista':'+ Minha lista'}</button>
+      <button class="btn-voto ${votos[v.id]==='like'?'votou-like':''}" id="modal-like">👍 Gostei</button>
+      <button class="btn-voto ${votos[v.id]==='dislike'?'votou-dislike':''}" id="modal-dislike">👎 Não gostei</button>
       <a class="btn-lista" style="display:inline-block" target="_blank" rel="noopener"
          href="https://www.youtube.com/watch?v=${v.id}">Abrir no YouTube ↗</a>
     </div>
@@ -349,6 +387,8 @@ function abrirModal(v, autoplay){
       <div class="relacionados">${rel.map(o=>cardHTML(o)).join('')}</div>`:''}`;
   document.getElementById('modal-lista').onclick = e=>{ alternarLista(v.id); abrirModal(v,false); };
   document.getElementById('modal-cinema').onclick = ()=>abrirCinema(v);
+  document.getElementById('modal-like').onclick = ()=>{ votar(v.id,'like'); abrirModal(v,false); };
+  document.getElementById('modal-dislike').onclick = ()=>{ votar(v.id,'dislike'); abrirModal(v,false); };
   const fundo = document.getElementById('modal-fundo');
   fundo.classList.add('aberto'); fundo.scrollTop = 0;
   document.body.style.overflow = 'hidden';
@@ -435,6 +475,11 @@ document.addEventListener('click', e=>{
   const v = porId[card.dataset.id]; if(!v) return;
   const acao = e.target.closest('[data-acao]')?.dataset.acao;
   if(acao==='lista'){ alternarLista(v.id); return; }
+  if(acao==='like'||acao==='dislike'){ votar(v.id,acao);
+    document.querySelectorAll(`.card[data-id="${v.id}"]`).forEach(c=>{
+      const novo=document.createElement('div'); novo.innerHTML=cardHTML(v);
+      c.replaceWith(novo.firstElementChild); });
+    return; }
   pararPreview();
   if(acao==='info'){ abrirModal(v, false); return; }
   abrirCinema(v);
