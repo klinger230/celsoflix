@@ -99,6 +99,29 @@ nav.solid{background:#141414}
 .relacionados{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:14px}
 .relacionados .card{width:100%}
 .relacionados .card:hover{transform:scale(1.05)}
+/* ===== PREVIEW (trailer no hover) ===== */
+.card .preview{position:absolute;inset:0;z-index:1;opacity:0;transition:opacity .45s;pointer-events:none;background:#000}
+.card .preview iframe{width:100%;height:100%;border:0;pointer-events:none}
+.card.preview-on .preview{opacity:1}
+.card .capa{position:relative}
+.card .capa::after{content:'▶';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:44px;color:#fff;text-shadow:0 4px 22px rgba(0,0,0,.85);opacity:0;transition:opacity .3s;background:rgba(0,0,0,.22)}
+.card:hover .capa::after{opacity:1}
+.card.preview-on .capa::after{opacity:0}
+.preview-selo{position:absolute;top:8px;left:8px;z-index:2;background:rgba(0,0,0,.72);color:#fff;font-size:10.5px;font-weight:700;letter-spacing:1px;padding:3px 8px;border-radius:3px;opacity:0;transition:opacity .3s}
+.card.preview-on .preview-selo{opacity:1}
+/* ===== MODO CINEMA ===== */
+.cinema{position:fixed;inset:0;background:#000;z-index:300;display:none;flex-direction:column}
+.cinema.aberto{display:flex}
+.cinema-topo{display:flex;align-items:center;gap:18px;padding:16px 3%;background:linear-gradient(180deg,rgba(0,0,0,.9),transparent);position:absolute;top:0;left:0;right:0;z-index:3;opacity:0;transition:opacity .35s}
+.cinema:hover .cinema-topo,.cinema-topo:focus-within{opacity:1}
+.cinema-voltar{background:rgba(20,20,20,.7);color:#fff;border:1px solid #555;font-weight:700;padding:9px 20px;border-radius:4px;font-size:15px}
+.cinema-voltar:hover{border-color:#fff}
+.cinema-titulo{font-size:17px;font-weight:700;text-shadow:0 2px 10px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cinema-video{flex:1;display:flex;align-items:center;justify-content:center;background:#000}
+.cinema-video iframe{width:100%;height:100%;border:0}
+.cinema-rodape{position:absolute;bottom:0;left:0;right:0;padding:14px 3%;display:flex;gap:12px;align-items:center;background:linear-gradient(0deg,rgba(0,0,0,.9),transparent);opacity:0;transition:opacity .35s;z-index:3;flex-wrap:wrap}
+.cinema:hover .cinema-rodape{opacity:1}
+.cinema-rodape .btn-lista{background:rgba(20,20,20,.7)}
 /* ===== RODAPÉ ===== */
 footer{padding:50px 4% 40px;color:#808080;font-size:13px;line-height:1.7;border-top:1px solid #2a2a2a;margin-top:26px}
 footer .logo{font-size:22px;margin-bottom:12px}
@@ -163,6 +186,16 @@ footer a{color:#b3b3b3;text-decoration:underline}
   </div>
 </div>
 
+<div class="cinema" id="cinema">
+  <div class="cinema-topo">
+    <button class="cinema-voltar" id="cinema-voltar">← Voltar</button>
+    <div class="logo" style="font-size:22px">CELSO<span>FLIX</span></div>
+    <div class="cinema-titulo" id="cinema-titulo"></div>
+  </div>
+  <div class="cinema-video" id="cinema-video"></div>
+  <div class="cinema-rodape" id="cinema-rodape"></div>
+</div>
+
 <footer>
   <div class="logo">CELSO<span>FLIX</span></div>
   <p>Projeto de fã, sem fins lucrativos e sem vínculo com a Netflix, com a RECORD ou com Celso Russomanno.
@@ -207,7 +240,8 @@ function cardHTML(v, rank){
   const naLista = minhaLista.includes(v.id);
   return `<article class="card ${rank?'top10':''}" data-id="${v.id}">
     ${rank?`<div class="rank">${rank}</div>`:''}
-    <img loading="lazy" src="${thumb(v.id)}" alt="${esc(v.t)}">
+    <div class="capa"><img loading="lazy" src="${thumb(v.id)}" alt="${esc(v.t)}">
+      <span class="preview-selo">PRÉVIA</span><div class="preview"></div></div>
     <div class="card-info">
       <h3>${esc(v.t)}</h3>
       <div class="card-meta"><span class="match">${match(v.v)}</span><span>${fmtDur(v.d)}</span><span>${fmtViews(v.v)}</span></div>
@@ -269,7 +303,7 @@ function mostrarHero(i){
     `<span class="match">${match(v.v)}</span><span>${fmtDur(v.d)}</span><span>${fmtViews(v.v)}</span><span style="border:1px solid #777;padding:1px 7px;font-size:12px">Livre</span><span>Patrulha do Consumidor</span>`;
   document.getElementById('hero-desc').textContent =
     'Celso Russomanno vai atrás dos direitos do consumidor neste episódio da Patrulha, direto do Cidade Alerta. Prepare a pipoca: aqui, quem desrespeita o consumidor presta contas.';
-  document.getElementById('hero-play').onclick = ()=>abrirModal(v, true);
+  document.getElementById('hero-play').onclick = ()=>abrirCinema(v);
   document.getElementById('hero-info').onclick = ()=>abrirModal(v, false);
   document.querySelectorAll('#hero-dots i').forEach((d,j)=>d.classList.toggle('on', j===i));
 }
@@ -295,6 +329,7 @@ function abrirModal(v, autoplay){
     <p>Episódio da <b>Patrulha do Consumidor</b> com Celso Russomanno, exibido no Cidade Alerta (RECORD)
     e reproduzido aqui pelo player oficial do canal no YouTube.</p>
     <div class="modal-acoes">
+      <button class="btn-play" id="modal-cinema">▶ Assistir no modo cinema</button>
       <button class="btn-lista ${naLista?'na-lista':''}" id="modal-lista">${naLista?'✓ Na minha lista':'+ Minha lista'}</button>
       <a class="btn-lista" style="display:inline-block" target="_blank" rel="noopener"
          href="https://www.youtube.com/watch?v=${v.id}">Abrir no YouTube ↗</a>
@@ -302,6 +337,7 @@ function abrirModal(v, autoplay){
     ${rel.length?`<h3 style="margin-top:26px;font-size:19px">Mais como este</h3>
       <div class="relacionados">${rel.map(o=>cardHTML(o)).join('')}</div>`:''}`;
   document.getElementById('modal-lista').onclick = e=>{ alternarLista(v.id); abrirModal(v,false); };
+  document.getElementById('modal-cinema').onclick = ()=>abrirCinema(v);
   const fundo = document.getElementById('modal-fundo');
   fundo.classList.add('aberto'); fundo.scrollTop = 0;
   document.body.style.overflow = 'hidden';
@@ -322,13 +358,75 @@ function alternarLista(id){
   salvar(); montarFileiras();
 }
 
+/* ===== MODO CINEMA ===== */
+let cinemaAtual = null;
+function abrirCinema(v){
+  cinemaAtual = v;
+  if(!assistidos.includes(v.id)){ assistidos.unshift(v.id); assistidos=assistidos.slice(0,40); salvar(); }
+  fecharModalSilencioso();
+  document.getElementById('cinema-titulo').textContent = v.t;
+  document.getElementById('cinema-video').innerHTML =
+    `<iframe src="https://www.youtube-nocookie.com/embed/${v.id}?rel=0&autoplay=1"
+      allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+  const naLista = minhaLista.includes(v.id);
+  document.getElementById('cinema-rodape').innerHTML = `
+    <button class="btn-lista ${naLista?'na-lista':''}" id="cinema-lista">${naLista?'✓ Na minha lista':'+ Minha lista'}</button>
+    <button class="btn-lista" id="cinema-detalhes">ⓘ Detalhes e episódios parecidos</button>
+    <span style="color:#b3b3b3;font-size:13px">${fmtDur(v.d)} · ${fmtViews(v.v)} · Patrulha do Consumidor</span>`;
+  document.getElementById('cinema-lista').onclick = ()=>{ alternarLista(v.id); abrirCinema(v); };
+  document.getElementById('cinema-detalhes').onclick = ()=>{ fecharCinema(); abrirModal(v,false); };
+  document.getElementById('cinema').classList.add('aberto');
+  document.body.style.overflow = 'hidden';
+}
+function fecharCinema(){
+  document.getElementById('cinema').classList.remove('aberto');
+  document.getElementById('cinema-video').innerHTML = '';
+  document.body.style.overflow = '';
+  montarFileiras();
+}
+function fecharModalSilencioso(){
+  document.getElementById('modal-fundo').classList.remove('aberto');
+  document.getElementById('modal-video').innerHTML = '';
+}
+document.getElementById('cinema-voltar').onclick = fecharCinema;
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') fecharCinema(); });
+
+/* ===== PREVIEW: trailer mudo ao passar o mouse ===== */
+let previewTimer = null, previewCard = null;
+function pararPreview(){
+  clearTimeout(previewTimer);
+  if(previewCard){ previewCard.classList.remove('preview-on');
+    const p = previewCard.querySelector('.preview'); if(p) p.innerHTML='';
+    previewCard = null; }
+}
+document.addEventListener('mouseover', e=>{
+  const card = e.target.closest('.card');
+  if(!card || card===previewCard) return;
+  pararPreview();
+  previewCard = card;
+  previewTimer = setTimeout(()=>{
+    if(previewCard!==card) return;
+    const v = porId[card.dataset.id]; if(!v) return;
+    const p = card.querySelector('.preview'); if(!p) return;
+    p.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&mute=1&controls=0&rel=0&playsinline=1&start=20"
+      allow="autoplay; encrypted-media"></iframe>`;
+    card.classList.add('preview-on');
+  }, 650);
+});
+document.addEventListener('mouseout', e=>{
+  const card = e.target.closest('.card');
+  if(card && card===previewCard && !card.contains(e.relatedTarget)) pararPreview();
+});
+
 /* cliques nos cards (delegação) */
 document.addEventListener('click', e=>{
   const card = e.target.closest('.card'); if(!card) return;
   const v = porId[card.dataset.id]; if(!v) return;
   const acao = e.target.closest('[data-acao]')?.dataset.acao;
   if(acao==='lista'){ alternarLista(v.id); return; }
-  abrirModal(v, acao==='play' || !acao);
+  pararPreview();
+  if(acao==='info'){ abrirModal(v, false); return; }
+  abrirCinema(v);
 });
 
 /* ===== BUSCA ===== */
