@@ -209,7 +209,7 @@ footer a{color:#b3b3b3;text-decoration:underline}
   <div class="nav-right">
     <div class="busca" id="busca">
       <button id="busca-btn" aria-label="Buscar">🔍</button>
-      <input id="busca-input" type="text" placeholder="Carro, banco, mercado...">
+      <input id="busca-input" type="search" name="celsoflix-busca" placeholder="Carro, banco, mercado..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
     </div>
     <button class="btn-entrar" id="btn-entrar">Entrar</button>
     <div class="perfil" id="perfil" style="display:none">
@@ -566,13 +566,17 @@ document.addEventListener('click', e=>{
 
 /* ===== BUSCA ===== */
 const buscaBox = document.getElementById('busca'), buscaInput = document.getElementById('busca-input');
+buscaInput.value='';
 document.getElementById('busca-btn').onclick = ()=>{
-  buscaBox.classList.toggle('aberta'); buscaInput.focus(); };
+  buscaBox.classList.toggle('aberta');
+  if(buscaBox.classList.contains('aberta')) buscaInput.focus();
+  else { buscaInput.value=''; fecharGrade(); } };
 let buscaTimer;
 buscaInput.addEventListener('input', ()=>{
   clearTimeout(buscaTimer);
   buscaTimer = setTimeout(()=>{
     const q = buscaInput.value.trim().toLowerCase();
+    if(!buscaBox.classList.contains('aberta') || q.includes('@')){ return; }
     if(q.length<2){ fecharGrade(); return; }
     const res = CATALOGO.filter(v=>v.t.toLowerCase().includes(q)).slice(0,120);
     mostrarGrade(res.length ? `Resultados para "${buscaInput.value.trim()}"` : `Nada encontrado para "${buscaInput.value.trim()}"`, res);
