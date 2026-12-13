@@ -53,6 +53,24 @@ nav.solid{background:#141414}
 .login-troca a:hover{text-decoration:underline}
 .login-fechar{position:absolute;top:12px;right:14px;background:none;color:#fff;font-size:20px}
 .votos-placar{font-size:11.5px;color:var(--mut)}
+/* ===== QUEM ESTÁ ASSISTINDO ===== */
+.perfis-fundo{position:fixed;inset:0;background:#141414;z-index:500;display:none;align-items:center;justify-content:center;flex-direction:column;padding:24px;text-align:center}
+.perfis-fundo.aberto{display:flex}
+.perfis-fundo h2{font-size:clamp(28px,4.5vw,50px);font-weight:500;margin-bottom:34px}
+.perfis-lista{display:flex;gap:26px;flex-wrap:wrap;justify-content:center;max-width:900px}
+.perfil-opcao{cursor:pointer;width:150px}
+.perfil-opcao .rosto{width:150px;height:150px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:64px;font-weight:900;color:#fff;border:3px solid transparent;transition:border-color .25s,transform .25s;overflow:hidden}
+.perfil-opcao .rosto img{width:100%;height:100%;object-fit:cover}
+.perfil-opcao:hover .rosto{border-color:#fff;transform:scale(1.04)}
+.perfil-opcao .nome{margin-top:12px;color:#808080;font-size:19px;transition:color .25s;word-break:break-word}
+.perfil-opcao:hover .nome{color:#fff}
+.perfil-opcao .apagar{margin-top:6px;background:none;color:#666;font-size:13px}
+.perfil-opcao .apagar:hover{color:#ff7b72;text-decoration:underline}
+.perfis-novo{margin-top:40px;display:none;gap:10px;flex-wrap:wrap;justify-content:center}
+.perfis-novo.aberto{display:flex}
+.perfis-novo input{background:#222;border:1px solid #555;border-radius:4px;color:#fff;padding:12px 16px;font-size:16px;outline:none}
+.btn-perfis{background:transparent;border:1px solid #808080;color:#808080;font-weight:700;letter-spacing:2px;padding:11px 28px;font-size:15px;margin-top:44px}
+.btn-perfis:hover{border-color:#fff;color:#fff}
 /* ===== HERO ===== */
 .hero{position:relative;height:92vh;min-height:520px}
 .hero-bg{position:absolute;inset:0;background-size:cover;background-position:center 28%;transition:opacity 1.4s ease}
@@ -199,6 +217,7 @@ footer a{color:#b3b3b3;text-decoration:underline}
       <div class="avatar" id="perfil-inicial">C</div>
       <div class="perfil-menu">
         <div class="perfil-nome" id="perfil-nome"></div>
+        <button id="btn-trocar-perfil">Trocar de perfil</button><br>
         <button id="btn-sair">Sair da conta</button>
       </div>
     </div>
@@ -261,6 +280,16 @@ footer a{color:#b3b3b3;text-decoration:underline}
     <button class="btn-google" id="login-google"><span style="font-weight:900;color:#4285f4">G</span> Continuar com Google</button>
     <div class="login-troca" id="login-troca">Novo por aqui? <a id="login-alternar">Cadastre-se agora</a></div>
   </div>
+</div>
+
+<div class="perfis-fundo" id="perfis-fundo">
+  <h2>Quem está assistindo?</h2>
+  <div class="perfis-lista" id="perfis-lista"></div>
+  <div class="perfis-novo" id="perfis-novo">
+    <input type="text" id="perfil-novo-nome" placeholder="Nome do perfil" maxlength="24">
+    <button class="btn-login" style="width:auto;padding:12px 28px;margin:0" id="perfil-novo-salvar">Criar perfil</button>
+  </div>
+  <button class="btn-perfis" id="perfis-gerenciar">GERENCIAR PERFIS</button>
 </div>
 
 <footer>
@@ -579,8 +608,17 @@ window.addEventListener('scroll', ()=>{
   document.getElementById('nav').classList.toggle('solid', scrollY>40); });
 document.querySelectorAll('.menu a').forEach(a=>a.onclick=()=>{
   const alvo = a.dataset.ir;
+  fecharGrade();
   if(alvo==='inicio'){ window.scrollTo({top:0,behavior:'smooth'}); return; }
-  document.getElementById('f-'+alvo)?.scrollIntoView({behavior:'smooth', block:'center'});
+  if(alvo==='lista'){
+    const lista = minhaLista.map(id=>porId[id]).filter(Boolean);
+    mostrarGrade(lista.length ? '📌 Minha lista' : '📌 Minha lista — ainda vazia. Passe o mouse num episódio e toque no + para adicionar', lista);
+    return;
+  }
+  const secao = document.getElementById('f-'+alvo);
+  if(secao) secao.scrollIntoView({behavior:'smooth', block:'center'});
+  else if(alvo==='alta') mostrarGrade('🔥 Em alta na Patrulha', emAlta.slice(0,100));
+  else if(alvo==='recentes') mostrarGrade('🆕 Episódios recentes', CATALOGO.slice(0,100));
 });
 
 document.getElementById('total-eps').textContent = CATALOGO.length.toLocaleString('pt-BR');
@@ -658,7 +696,7 @@ window.CELSOFLIX.sincronizar = ()=>{
   clearTimeout(syncTimer);
   syncTimer=setTimeout(async ()=>{
     try{ await setDoc(doc(db,'usuarios',usuario.uid),
-      {lista:minhaLista, assistidos, votos, atualizadoEm:Date.now()}); }
+      {lista:minhaLista, assistidos, votos, atualizadoEm:Date.now()},{merge:true}); }
     catch(e){ console.warn('sync falhou', e); }
   }, 800);
 };
@@ -710,6 +748,66 @@ document.getElementById('login-google').onclick=async ()=>{
 };
 document.getElementById('btn-sair').onclick=()=>signOut(auth);
 
+/* ===== PERFIS (Quem está assistindo?) ===== */
+const CORES=['linear-gradient(135deg,#e50914,#7a0a10)','linear-gradient(135deg,#1f6feb,#0b2a5b)',
+ 'linear-gradient(135deg,#46d369,#14532d)','linear-gradient(135deg,#f5c518,#7a5b00)',
+ 'linear-gradient(135deg,#a855f7,#4c1d95)'];
+let perfis=[], gerenciando=false, perfilEscolhido=false;
+function salvarPerfis(){
+  if(!usuario) return;
+  setDoc(doc(db,'usuarios',usuario.uid),{perfis},{merge:true}).catch(()=>{});
+}
+function mostrarPerfis(){
+  const lista=document.getElementById('perfis-lista');
+  lista.innerHTML=perfis.map((p,i)=>`
+    <div class="perfil-opcao" data-i="${i}">
+      <div class="rosto" style="background:${CORES[i%CORES.length]}">${p.foto?`<img src="${p.foto}" alt="">`:esc(p.nome[0].toUpperCase())}</div>
+      <div class="nome">${esc(p.nome)}</div>
+      ${gerenciando&&perfis.length>1?`<button class="apagar" data-apagar="${i}">apagar perfil</button>`:''}
+    </div>`).join('') + (perfis.length<5?`
+    <div class="perfil-opcao" id="perfil-adicionar">
+      <div class="rosto" style="background:#222;color:#808080;font-size:80px;font-weight:300">+</div>
+      <div class="nome">Adicionar perfil</div>
+    </div>`:'');
+  lista.querySelectorAll('.perfil-opcao[data-i]').forEach(el=>{
+    el.onclick=e=>{
+      if(e.target.dataset.apagar!==undefined && e.target.classList.contains('apagar')){
+        perfis.splice(+e.target.dataset.apagar,1); salvarPerfis(); mostrarPerfis(); return;
+      }
+      if(gerenciando) return;
+      escolherPerfil(perfis[+el.dataset.i]);
+    };
+  });
+  const add=document.getElementById('perfil-adicionar');
+  if(add) add.onclick=()=>{ document.getElementById('perfis-novo').classList.add('aberto');
+    document.getElementById('perfil-novo-nome').focus(); };
+  document.getElementById('perfis-fundo').classList.add('aberto');
+}
+function escolherPerfil(p){
+  perfilEscolhido=true;
+  document.getElementById('perfis-fundo').classList.remove('aberto');
+  document.getElementById('perfil-nome').textContent=p.nome;
+  const foto=document.getElementById('perfil-foto'), ini=document.getElementById('perfil-inicial');
+  if(p.foto){ foto.src=p.foto; foto.style.display='block'; ini.style.display='none'; }
+  else{ foto.style.display='none'; ini.style.display='flex'; ini.textContent=p.nome[0].toUpperCase(); }
+  window.scrollTo({top:0});
+}
+document.getElementById('perfil-novo-salvar').onclick=()=>{
+  const nome=document.getElementById('perfil-novo-nome').value.trim();
+  if(!nome||perfis.length>=5) return;
+  perfis.push({nome}); salvarPerfis();
+  document.getElementById('perfil-novo-nome').value='';
+  document.getElementById('perfis-novo').classList.remove('aberto');
+  mostrarPerfis();
+};
+document.getElementById('perfis-gerenciar').onclick=e=>{
+  gerenciando=!gerenciando;
+  e.target.textContent=gerenciando?'CONCLUÍDO':'GERENCIAR PERFIS';
+  mostrarPerfis();
+};
+document.getElementById('btn-trocar-perfil').onclick=()=>{ gerenciando=false;
+  document.getElementById('perfis-gerenciar').textContent='GERENCIAR PERFIS'; mostrarPerfis(); };
+
 onAuthStateChanged(auth, async (user)=>{
   usuario=user;
   const btn=document.getElementById('btn-entrar'), perfil=document.getElementById('perfil');
@@ -727,12 +825,20 @@ onAuthStateChanged(auth, async (user)=>{
         minhaLista=[...new Set([...(d.lista||[]),...minhaLista])];
         assistidos=[...new Set([...(d.assistidos||[]),...assistidos])].slice(0,40);
         votos={...(d.votos||{}),...votos};
+        perfis=d.perfis||[];
         salvarOriginal(); montarFileiras();
       }
+      if(!perfis.length){
+        perfis=[{nome, foto:user.photoURL||null}];
+        salvarPerfis();
+      }
       window.CELSOFLIX.sincronizar();
+      if(!perfilEscolhido) mostrarPerfis();
     }catch(e){ console.warn('perfil não carregado', e); }
   } else {
     btn.style.display=''; perfil.style.display='none';
+    perfilEscolhido=false; perfis=[];
+    document.getElementById('perfis-fundo').classList.remove('aberto');
   }
 });
 </script>
