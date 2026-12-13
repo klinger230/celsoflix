@@ -178,9 +178,12 @@ nav.solid{background:#141414}
 .cinema-titulo{font-size:17px;font-weight:700;text-shadow:0 2px 10px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cinema-video{flex:1;display:flex;align-items:center;justify-content:center;background:#000}
 .cinema-video iframe{width:100%;height:100%;border:0}
-.cinema-rodape{position:absolute;bottom:0;left:0;right:0;padding:14px 3%;display:flex;gap:12px;align-items:center;background:linear-gradient(0deg,rgba(0,0,0,.9),transparent);opacity:0;transition:opacity .35s;z-index:3;flex-wrap:wrap}
-.cinema:hover .cinema-rodape{opacity:1}
-.cinema-rodape .btn-lista{background:rgba(20,20,20,.7)}
+.cinema-acoes{margin-left:auto;display:flex;gap:10px;align-items:center}
+.cinema-acoes .btn-lista{background:rgba(20,20,20,.7);white-space:nowrap}
+.cinema-volume{display:flex;align-items:center;gap:8px;background:rgba(20,20,20,.7);border:1px solid #555;border-radius:4px;padding:7px 12px}
+.cinema-volume button{background:none;color:#fff;font-size:17px}
+.cinema-volume input[type=range]{width:110px;accent-color:var(--red);cursor:pointer}
+.cinema-titulo{max-width:38vw}
 /* ===== RODAPÉ ===== */
 footer{padding:50px 4% 40px;color:#808080;font-size:13px;line-height:1.7;border-top:1px solid #2a2a2a;margin-top:26px}
 footer .logo{font-size:22px;margin-bottom:12px}
@@ -262,9 +265,13 @@ footer a{color:#b3b3b3;text-decoration:underline}
     <button class="cinema-voltar" id="cinema-voltar">← Voltar</button>
     <div class="logo" style="font-size:22px">CELSO<span>FLIX</span></div>
     <div class="cinema-titulo" id="cinema-titulo"></div>
+    <div class="cinema-acoes" id="cinema-acoes"></div>
+    <div class="cinema-volume">
+      <button id="volume-mudo" title="Mudo / som">🔊</button>
+      <input type="range" id="volume-slider" min="0" max="100" value="100" title="Volume">
+    </div>
   </div>
   <div class="cinema-video" id="cinema-video"></div>
-  <div class="cinema-rodape" id="cinema-rodape"></div>
 </div>
 
 <div class="login-fundo" id="login-fundo">
@@ -489,20 +496,33 @@ function alternarLista(id){
 }
 
 /* ===== MODO CINEMA ===== */
-let cinemaAtual = null;
+let cinemaAtual = null, ytPlayer = null, ytApiPronta = false;
+(function carregarYT(){
+  const s=document.createElement('script'); s.src='https://www.youtube.com/iframe_api';
+  document.head.appendChild(s);
+})();
+window.onYouTubeIframeAPIReady = ()=>{ ytApiPronta = true; };
 function abrirCinema(v){
   cinemaAtual = v;
   if(!assistidos.includes(v.id)){ assistidos.unshift(v.id); assistidos=assistidos.slice(0,40); salvar(); }
   fecharModalSilencioso();
   document.getElementById('cinema-titulo').textContent = v.t;
-  document.getElementById('cinema-video').innerHTML =
-    `<iframe src="https://www.youtube-nocookie.com/embed/${v.id}?rel=0&autoplay=1"
-      allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+  document.getElementById('cinema-video').innerHTML = '<div id="yt-player"></div>';
+  const criarPlayer = ()=>{
+    ytPlayer = new YT.Player('yt-player', {
+      videoId: v.id,
+      playerVars: {rel:0, autoplay:1, playsinline:1},
+      events: { onReady: e=>{ const vol=+document.getElementById('volume-slider').value;
+        e.target.setVolume(vol); if(vol===0) e.target.mute(); } }
+    });
+  };
+  if(ytApiPronta && window.YT && YT.Player) criarPlayer();
+  else { const espera=setInterval(()=>{ if(ytApiPronta && window.YT && YT.Player){
+    clearInterval(espera); criarPlayer(); } }, 200); }
   const naLista = minhaLista.includes(v.id);
-  document.getElementById('cinema-rodape').innerHTML = `
+  document.getElementById('cinema-acoes').innerHTML = `
     <button class="btn-lista ${naLista?'na-lista':''}" id="cinema-lista">${naLista?'✓ Na minha lista':'+ Minha lista'}</button>
-    <button class="btn-lista" id="cinema-detalhes">ⓘ Detalhes e episódios parecidos</button>
-    <span style="color:#b3b3b3;font-size:13px">${fmtDur(v.d)} · ${fmtViews(v.v)} · Patrulha do Consumidor</span>`;
+    <button class="btn-lista" id="cinema-detalhes">ⓘ Detalhes</button>`;
   document.getElementById('cinema-lista').onclick = ()=>{ alternarLista(v.id); abrirCinema(v); };
   document.getElementById('cinema-detalhes').onclick = ()=>{ fecharCinema(); abrirModal(v,false); };
   document.getElementById('cinema').classList.add('aberto');
@@ -510,6 +530,7 @@ function abrirCinema(v){
 }
 function fecharCinema(){
   document.getElementById('cinema').classList.remove('aberto');
+  if(ytPlayer && ytPlayer.destroy){ try{ ytPlayer.destroy(); }catch(e){} ytPlayer=null; }
   document.getElementById('cinema-video').innerHTML = '';
   document.body.style.overflow = '';
   montarFileiras();
@@ -519,6 +540,21 @@ function fecharModalSilencioso(){
   document.getElementById('modal-video').innerHTML = '';
 }
 document.getElementById('cinema-voltar').onclick = fecharCinema;
+const volSlider = document.getElementById('volume-slider');
+const volBotao = document.getElementById('volume-mudo');
+function iconeVolume(vol){ volBotao.textContent = vol===0 ? '🔇' : vol<50 ? '🔉' : '🔊'; }
+volSlider.addEventListener('input', ()=>{
+  const vol = +volSlider.value; iconeVolume(vol);
+  if(ytPlayer && ytPlayer.setVolume){ ytPlayer.setVolume(vol);
+    if(vol===0) ytPlayer.mute(); else ytPlayer.unMute(); }
+});
+volBotao.onclick = ()=>{
+  if(!ytPlayer || !ytPlayer.isMuted) return;
+  if(ytPlayer.isMuted()){ ytPlayer.unMute();
+    if(+volSlider.value===0){ volSlider.value=60; ytPlayer.setVolume(60); }
+    iconeVolume(+volSlider.value);
+  } else { ytPlayer.mute(); volBotao.textContent='🔇'; }
+};
 document.addEventListener('keydown', e=>{ if(e.key==='Escape') fecharCinema(); });
 
 /* ===== PREVIEW: trailer mudo ao passar o mouse ===== */
