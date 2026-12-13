@@ -49,8 +49,11 @@ nav.solid{background:#141414}
 .fileiras{position:relative;z-index:3;margin-top:-110px;padding-bottom:30px}
 .fileira{margin-bottom:8px}
 .fileira h2{font-size:19px;font-weight:700;padding:0 4%;margin-bottom:8px;display:flex;align-items:baseline;gap:10px}
-.fileira h2 small{font-size:12px;color:#54b9c5;opacity:0;transition:opacity .3s;font-weight:600}
+.fileira h2 small{font-size:12px;color:#54b9c5;opacity:0;transition:opacity .3s;font-weight:600;cursor:pointer}
 .fileira:hover h2 small{opacity:1}
+.fileira h2 small:hover{text-decoration:underline}
+.grade-voltar{background:rgba(109,109,110,.7);color:#fff;font-weight:700;padding:9px 22px;border-radius:4px;font-size:15px;margin-bottom:22px}
+.grade-voltar:hover{background:rgba(109,109,110,.45)}
 .trilho-wrap{position:relative}
 .trilho{display:flex;gap:6px;overflow-x:auto;padding:26px 4% 34px;scrollbar-width:none;scroll-behavior:smooth}
 .trilho::-webkit-scrollbar{display:none}
@@ -72,9 +75,12 @@ nav.solid{background:#141414}
 .icone:hover{border-color:#fff}
 .icone.play{background:#fff;color:#000;border-color:#fff}
 .icone.na-lista{background:var(--red);border-color:var(--red)}
-.rank{position:absolute;left:-4px;bottom:-14px;font-size:118px;font-weight:900;line-height:1;color:#141414;-webkit-text-stroke:3px #595959;z-index:2;pointer-events:none}
-.card.top10{margin-left:52px}
-.card.top10:first-child{margin-left:64px}
+.rank{position:absolute;left:-58px;top:50%;transform:translateY(-52%);font-size:150px;font-weight:900;line-height:1;color:#141414;-webkit-text-stroke:3px #595959;z-index:-1;pointer-events:none;letter-spacing:-12px}
+.card.top10{margin-left:64px;overflow:visible;background:transparent}
+.card.top10:hover{z-index:6}
+.card.top10 .capa{border-radius:5px 5px 0 0;overflow:hidden}
+.card.top10 .card-info{border-radius:0 0 5px 5px}
+.card.top10:first-child{margin-left:76px}
 /* ===== BUSCA / GRADE ===== */
 .grade{padding:110px 4% 50px;display:none}
 .grade h2{font-size:24px;margin-bottom:20px}
@@ -174,6 +180,7 @@ footer a{color:#b3b3b3;text-decoration:underline}
 <main class="fileiras" id="fileiras"></main>
 
 <section class="grade" id="grade">
+  <button class="grade-voltar" id="grade-voltar">← Voltar para o início</button>
   <h2 id="grade-titulo"></h2>
   <div class="grade-grid" id="grade-grid"></div>
 </section>
@@ -254,10 +261,14 @@ function cardHTML(v, rank){
   </article>`;
 }
 
-function fileiraHTML(titulo, videos, id, top10){
+const fileirasRegistro = {};
+let fileiraSeq = 0;
+function fileiraHTML(titulo, videos, id, top10, todos){
   if(!videos.length) return '';
+  const chave = 'fr'+(fileiraSeq++);
+  fileirasRegistro[chave] = {titulo, videos: todos && todos.length ? todos : videos};
   return `<section class="fileira" ${id?`id="f-${id}"`:''}>
-    <h2>${titulo} <small>Explorar tudo ›</small></h2>
+    <h2>${titulo} <small class="explorar" data-fileira="${chave}">Explorar tudo ›</small></h2>
     <div class="trilho-wrap">
       <button class="seta esq">‹</button>
       <div class="trilho">${videos.map((v,i)=>cardHTML(v, top10?i+1:0)).join('')}</div>
@@ -270,12 +281,12 @@ function montarFileiras(){
   let html = '';
   const cont = assistidos.map(id=>porId[id]).filter(Boolean).slice(0,20);
   if(cont.length) html += fileiraHTML('▶ Continuar assistindo', cont, 'continuar');
-  html += fileiraHTML('🔥 Em alta na Patrulha', emAlta.slice(0,20), 'alta');
-  html += fileiraHTML('🆕 Episódios recentes', recentes.slice(0,20), 'recentes');
-  html += fileiraHTML('🏆 Top 10 episódios mais assistidos', emAlta.slice(0,10), 'top10', true);
+  html += fileiraHTML('🔥 Em alta na Patrulha', emAlta.slice(0,20), 'alta', false, emAlta.slice(0,200));
+  html += fileiraHTML('🆕 Episódios recentes', recentes.slice(0,20), 'recentes', false, CATALOGO.slice(0,200));
+  html += fileiraHTML('🏆 Top 10 episódios mais assistidos', emAlta.slice(0,10), 'top10', true, emAlta.slice(0,100));
   for(const [nome,rx] of CATEGORIAS){
-    const vids = CATALOGO.filter(v=>rx.test(v.t)).sort((a,b)=>b.v-a.v).slice(0,20);
-    html += fileiraHTML(nome, vids);
+    const todos = CATALOGO.filter(v=>rx.test(v.t)).sort((a,b)=>b.v-a.v);
+    html += fileiraHTML(nome, todos.slice(0,20), null, false, todos);
   }
   const lista = minhaLista.map(id=>porId[id]).filter(Boolean);
   if(lista.length) html += fileiraHTML('📌 Minha lista', lista, 'lista');
@@ -438,20 +449,35 @@ buscaInput.addEventListener('input', ()=>{
   clearTimeout(buscaTimer);
   buscaTimer = setTimeout(()=>{
     const q = buscaInput.value.trim().toLowerCase();
-    const grade = document.getElementById('grade');
-    if(q.length<2){ grade.style.display='none';
-      document.getElementById('fileiras').style.display='';
-      document.querySelector('.hero').style.display=''; return; }
+    if(q.length<2){ fecharGrade(); return; }
     const res = CATALOGO.filter(v=>v.t.toLowerCase().includes(q)).slice(0,120);
-    document.getElementById('grade-titulo').textContent =
-      res.length ? `${res.length} episódio(s) para "${buscaInput.value.trim()}"` : `Nada encontrado para "${buscaInput.value.trim()}"`;
-    document.getElementById('grade-grid').innerHTML = res.map(v=>cardHTML(v)).join('');
-    grade.style.display='block';
-    document.getElementById('fileiras').style.display='none';
-    document.querySelector('.hero').style.display='none';
-    window.scrollTo({top:0});
+    mostrarGrade(res.length ? `Resultados para "${buscaInput.value.trim()}"` : `Nada encontrado para "${buscaInput.value.trim()}"`, res);
   }, 260);
 });
+
+/* ===== EXPLORAR TUDO ===== */
+function mostrarGrade(titulo, videos){
+  pararPreview();
+  document.getElementById('grade-titulo').textContent = `${titulo} · ${videos.length} episódio(s)`;
+  document.getElementById('grade-grid').innerHTML = videos.map(v=>cardHTML(v)).join('');
+  document.getElementById('grade').style.display='block';
+  document.getElementById('fileiras').style.display='none';
+  document.querySelector('.hero').style.display='none';
+  window.scrollTo({top:0});
+}
+function fecharGrade(){
+  document.getElementById('grade').style.display='none';
+  document.getElementById('fileiras').style.display='';
+  document.querySelector('.hero').style.display='';
+  buscaInput.value='';
+}
+document.addEventListener('click', e=>{
+  const ex = e.target.closest('.explorar'); if(!ex) return;
+  const reg = fileirasRegistro[ex.dataset.fileira]; if(!reg) return;
+  mostrarGrade(reg.titulo, reg.videos);
+});
+document.getElementById('grade-voltar').onclick = fecharGrade;
+
 
 /* ===== NAV ===== */
 window.addEventListener('scroll', ()=>{
