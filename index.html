@@ -129,6 +129,9 @@ nav.solid{background:#141414}
 .card{flex:0 0 auto;width:clamp(210px,21vw,300px);border-radius:5px;overflow:hidden;background:#222;cursor:pointer;position:relative;transition:transform .35s cubic-bezier(.2,.8,.3,1),box-shadow .35s}
 .card:hover{transform:scale(1.14);z-index:6;box-shadow:0 18px 44px rgba(0,0,0,.85)}
 .card img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#2a2a2a}
+.capa{position:relative}
+.barra-progresso{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.35);z-index:2}
+.barra-progresso i{display:block;height:100%;background:var(--red)}
 .card-info{padding:10px 12px 12px;background:var(--panel)}
 .card-info h3{font-size:13.5px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:36px}
 .card-meta{display:flex;gap:10px;font-size:11.5px;color:var(--mut);margin-top:7px;align-items:center}
@@ -337,9 +340,16 @@ const esc = s => s.replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"'
 let minhaLista = JSON.parse(localStorage.getItem('celsoflix-lista')||'[]');
 let assistidos = JSON.parse(localStorage.getItem('celsoflix-assistidos')||'[]');
 let votos = JSON.parse(localStorage.getItem('celsoflix-votos')||'{}');
-const salvar = () => { localStorage.setItem('celsoflix-lista',JSON.stringify(minhaLista));
+let progressos = JSON.parse(localStorage.getItem('celsoflix-progresso')||'{}');
+let salvar = () => { localStorage.setItem('celsoflix-lista',JSON.stringify(minhaLista));
   localStorage.setItem('celsoflix-assistidos',JSON.stringify(assistidos));
-  localStorage.setItem('celsoflix-votos',JSON.stringify(votos)); };
+  localStorage.setItem('celsoflix-votos',JSON.stringify(votos));
+  localStorage.setItem('celsoflix-progresso',JSON.stringify(progressos)); };
+function progressoDe(v){ const p=progressos[v.id];
+  if(!p || !p.t || p.t<10) return 0;
+  const dur=p.d||v.d||0;
+  if(dur && p.t>dur-30) return 0;
+  return p.t; }
 function votar(id, tipo){
   if(votos[id]===tipo) delete votos[id]; else votos[id]=tipo;
   salvar();
@@ -368,7 +378,8 @@ function cardHTML(v, rank){
   return `<article class="card ${rank?'top10':''}" data-id="${v.id}">
     ${rank?`<div class="rank">${rank}</div>`:''}
     <div class="capa"><img loading="lazy" src="${thumb(v.id)}" alt="${esc(v.t)}">
-      <span class="preview-selo">PRÉVIA</span><div class="preview"></div></div>
+      <span class="preview-selo">PRÉVIA</span><div class="preview"></div>
+      ${progressoDe(v)?`<div class="barra-progresso"><i style="width:${Math.min(100,Math.round(progressoDe(v)/(v.d||progressos[v.id].d||1)*100))}%"></i></div>`:''}</div>
     <div class="card-info">
       <h3>${esc(v.t)}</h3>
       <div class="card-meta"><span class="match">${match(v.v)}</span><span>${fmtDur(v.d)}</span><span>${fmtViews(v.v)}</span><span class="votos-placar" data-placar="${v.id}"></span></div>
@@ -468,7 +479,7 @@ function reiniciarHero(){ clearInterval(heroTimer);
 function abrirModal(v, autoplay){
   if(!assistidos.includes(v.id)){ assistidos.unshift(v.id); assistidos=assistidos.slice(0,40); salvar(); }
   document.getElementById('modal-video').innerHTML =
-    `<iframe src="https://www.youtube-nocookie.com/embed/${v.id}?rel=0${autoplay?'&autoplay=1':''}"
+    `<iframe src="https://www.youtube-nocookie.com/embed/${v.id}?rel=0&start=${Math.floor(progressoDe(v))}${autoplay?'&autoplay=1':''}"
       allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
   const naLista = minhaLista.includes(v.id);
   const palavras = v.t.toLowerCase().split(/\W+/).filter(p=>p.length>4);
@@ -515,7 +526,21 @@ function alternarLista(id){
 }
 
 /* ===== MODO CINEMA ===== */
-let cinemaAtual = null, ytPlayer = null, ytApiPronta = false;
+let cinemaAtual = null, ytPlayer = null, ytApiPronta = false, progressoTimer = null;
+function salvarProgresso(){
+  if(!cinemaAtual || !ytPlayer || !ytPlayer.getCurrentTime) return;
+  try{
+    const t = ytPlayer.getCurrentTime(), dur = ytPlayer.getDuration() || cinemaAtual.d || 0;
+    if(t>=10 && (!dur || t<dur-30)){
+      progressos[cinemaAtual.id] = {t:Math.floor(t), d:Math.floor(dur), em:Date.now()};
+    } else if(dur && t>=dur-30){
+      delete progressos[cinemaAtual.id];
+    } else return;
+    salvar();
+  }catch(e){}
+}
+window.addEventListener('pagehide', salvarProgresso);
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden) salvarProgresso(); });
 (function carregarYT(){
   const s=document.createElement('script'); s.src='https://www.youtube.com/iframe_api';
   document.head.appendChild(s);
@@ -527,13 +552,23 @@ function abrirCinema(v){
   fecharModalSilencioso();
   document.getElementById('cinema-titulo').textContent = v.t;
   document.getElementById('cinema-video').innerHTML = '<div id="yt-player"></div>';
+  const retomarEm = progressoDe(v);
   const criarPlayer = ()=>{
     ytPlayer = new YT.Player('yt-player', {
       videoId: v.id,
-      playerVars: {rel:0, autoplay:1, playsinline:1},
-      events: { onReady: e=>{ const vol=+document.getElementById('volume-slider').value;
-        e.target.setVolume(vol); if(vol===0) e.target.mute(); } }
+      playerVars: {rel:0, autoplay:1, playsinline:1, start:Math.floor(retomarEm)},
+      events: {
+        onReady: e=>{ const vol=+document.getElementById('volume-slider').value;
+          e.target.setVolume(vol); if(vol===0) e.target.mute();
+          if(retomarEm) e.target.seekTo(retomarEm, true); },
+        onStateChange: e=>{
+          if(e.data===YT.PlayerState.PAUSED) salvarProgresso();
+          if(e.data===YT.PlayerState.ENDED){ delete progressos[v.id]; salvar(); }
+        }
+      }
     });
+    clearInterval(progressoTimer);
+    progressoTimer = setInterval(salvarProgresso, 5000);
   };
   if(ytApiPronta && window.YT && YT.Player) criarPlayer();
   else { const espera=setInterval(()=>{ if(ytApiPronta && window.YT && YT.Player){
@@ -548,6 +583,8 @@ function abrirCinema(v){
   document.body.style.overflow = 'hidden';
 }
 function fecharCinema(){
+  salvarProgresso();
+  clearInterval(progressoTimer); progressoTimer = null;
   document.getElementById('cinema').classList.remove('aberto');
   if(ytPlayer && ytPlayer.destroy){ try{ ytPlayer.destroy(); }catch(e){} ytPlayer=null; }
   document.getElementById('cinema-video').innerHTML = '';
@@ -755,7 +792,7 @@ window.CELSOFLIX.sincronizar = ()=>{
   clearTimeout(syncTimer);
   syncTimer=setTimeout(async ()=>{
     try{ await setDoc(doc(db,'usuarios',usuario.uid),
-      {lista:minhaLista, assistidos, votos, atualizadoEm:Date.now()},{merge:true}); }
+      {lista:minhaLista, assistidos, votos, progressos, atualizadoEm:Date.now()},{merge:true}); }
     catch(e){ console.warn('sync falhou', e); }
   }, 800);
 };
@@ -920,6 +957,9 @@ onAuthStateChanged(auth, async (user)=>{
         minhaLista=[...new Set([...(d.lista||[]),...minhaLista])];
         assistidos=[...new Set([...(d.assistidos||[]),...assistidos])].slice(0,40);
         votos={...(d.votos||{}),...votos};
+        for(const [id,p] of Object.entries(d.progressos||{})){
+          if(!progressos[id] || (p.em||0)>(progressos[id].em||0)) progressos[id]=p;
+        }
         perfis=d.perfis||[];
         salvarOriginal(); montarFileiras();
       }
